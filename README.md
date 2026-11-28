@@ -24,7 +24,7 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 | Audio | Realtek ALC3266 (ALC298) | ✅ Speakers and headphone jack (AppleALC + SimpleHDA on Tahoe) |
 | Touchpad | I2C HID | ✅ VoodooI2C + VoodooI2CHID, including gestures |
 | Keyboard | PS/2 | ✅ VoodooPS2Controller |
-| Card reader | Realtek PCIe | ✅ Sinetek-rtsx |
+| Card reader | Realtek RTS525A | ✅ Sinetek-rtsx |
 | Storage | NVMe | ✅ NVMeFix |
 | Display | Internal 4K UHD (3840×2160) | ✅ See [Known issues](#known-issues) for scaled-mode flicker |
 
@@ -53,20 +53,23 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 
 ### Not working / not supported
 - **NVIDIA Quadro M1000M:** disabled. macOS has no driver for it.
-- **AirDrop / AWDL:** not supported by AirportItlwm on Intel cards.
+- **AirDrop / AWDL:** the Dell can see other devices and send to them, but nothing can see it, so it can't receive. The 8260 can't fix this in software: Intel Bluetooth can't advertise over Bluetooth LE, and AirportItlwm has no AWDL. [ForbiddenItlwm](https://github.com/retropineaple/ForbiddenItlwm) adds AirDrop only for Wi-Fi 6/6E cards. Swapping in an Intel AX210/AX200 (M.2 2230) would get two-way AirDrop with ForbiddenItlwm + BTLEAdvFixup.
 - **WPA3-only Wi-Fi networks:** not supported by the Tahoe AirportItlwm alpha.
 
 ### Not yet verified on Tahoe
-- External displays over HDMI or USB-C
+- **External displays over HDMI or USB-C.** They didn't work before. `agdpmod=vit9696` is now set on the iGPU (it was missing compared to the XPS 15 9550 configs this one comes from); not tested yet. Plug USB-C/DisplayPort in before booting.
 
 ## Known issues
 
-1. **Kernel panic on restart (Tahoe).** Choosing *Restart* panics and the machine has to be powered off by hand. Under investigation.
-   - Suspects are the Tahoe-only kexts: AirportItlwm 2.4.0-alpha, SimpleHDA, IntelBTPatcher 2.5.3.
-   - If you hit this, panic reports in `/Library/Logs/DiagnosticReports/*panic*` are welcome as issues.
-2. **Flicker in scaled 4K modes** ("More Space", e.g. *looks like* 2560×1440). This started with Ventura and comes from running the Kaby Lake driver on Skylake hardware. Windows and Monterey with the native Skylake driver don't flicker.
+1. **Shutdown / restart hangs at the wallpaper.** Still present. macOS is waiting for a process that never exits, before the kernel shutdown starts.
+   - Fixed so far: `SSDT-ZPTS` and `SSDT-FixShutdown` both defined `\_PTS`, so `SSDT-FixShutdown` never loaded. `SSDT-ZPTS` was removed. That didn't cure the hang.
+   - Suspects: Bluetooth (IntelBTPatcher), Wi-Fi (AirportItlwm), SimpleHDA. A `*shutdownStall*` or `*panic*` report from `/Library/Logs/DiagnosticReports/` would name it. To see where it stops, boot with Cmd+V held in the picker.
+2. **Random kernel panics during boot**, on every macOS version since Monterey.
+   - Likely cause found: the old `MmioWhitelist` entry `0xFF700020` was a fault address copied from a panic screen, not a region start, so OpenCore never applied it. Now `0xFF000000` (firmware flash, 0x1000 pages) is whitelisted instead. Not confirmed yet.
+   - `keepsyms=1` is set so panic reports name the crashing kext.
+3. **Flicker in scaled 4K modes** ("More Space", e.g. *looks like* 2560×1440). This started with Ventura and comes from running the Kaby Lake driver on Skylake hardware. Windows and Monterey with the native Skylake driver don't flicker.
    - **Workaround:** use the default *looks like 1920×1080*, or 2048×1152.
-3. **Sleep / wake (Tahoe).** After waking, the display stays black. Under investigation.
+4. **Sleep / wake (Tahoe).** After waking, the display stays black. Under investigation. The Sleep option can also be missing from the Apple menu; check `pmset -g` and `sudo pmset -a disablesleep 0`.
    - First make sure hibernation is off: `sudo pmset -a hibernatemode 0 standby 0 autopoweroff 0`.
 
 ## Before you use it
@@ -97,7 +100,7 @@ Check the new serial on [Apple's coverage page](https://checkcoverage.apple.com)
 
 ### Post-install on Tahoe
 
-- **Audio (required for headphones):** install [`SimpleHDA-HAL-1.0.1.pkg`](SimpleHDA-HAL-1.0.1.pkg) inside Tahoe, then reboot.
+- **Audio (required for headphones):** install [`SimpleHDA-HAL-1.0.2.pkg`](SimpleHDA-HAL-1.0.2.pkg) inside Tahoe, then reboot.
   - It places Apple's signed `AppleHDAHALPlugIn.bundle` in `/Library/Audio/Plug-Ins/SimpleHDA/`. That gives CoreAudio the AppleHDA-specific controls, including headphone switching. Speakers work without it, but the headphone jack doesn't.
   - It doesn't modify the system volume.
   - To uninstall: `sudo zsh Tools/uninstall_hal.zsh` from the [SimpleHDA release](https://github.com/laobamac/SimpleHDA/releases).
@@ -129,7 +132,7 @@ Kexts are limited to the macOS versions they suit, so one EFI serves both system
 - **Kaby Lake spoof:** the HD 530 is spoofed as an HD 630 with `device-id 1B590000` and `AAPL,ig-platform-id 00001B59`. Apple removed the Skylake driver in Ventura, and Tahoe still ships the Kaby Lake driver.
 - **Native Skylake doesn't work on Tahoe.** Native Skylake IDs plus OCLP's Skylake root patch were tested. An unpatched Tahoe never reaches a GUI on this machine without a working iGPU driver, even with `-igfxvesa`, so the OCLP patch can't be applied.
 - **The memory patch breaks the 4K panel.** `framebuffer-stolenmem 00003001` / `framebuffer-fbmem 00009000` (19 MB / 9 MB) **breaks boot** on the 4K panel, which needs about 33 MB for its framebuffer. Don't add them.
-- **External display tweaks:** `dpcd-max-link-rate 0x14` for the 4K eDP panel; HDMI connector patch on con1, plus HDMI 2.0 (`enable-hdmi20` / `-cdfon`).
+- **External display tweaks:** `dpcd-max-link-rate 0x14` for the 4K eDP panel; HDMI connector patch on con1 ([krim404 #174](https://github.com/krim404/DellXPS15-9550-OSX/pull/174)), plus HDMI 2.0 (`enable-hdmi20` / `-cdfon`), and `agdpmod=vit9696` so the MacBookPro16,1 graphics policy doesn't disable external outputs. The KBL `0x591B0000` framebuffer has the same connector layout as SKL: con0 eDP, con1 (bus 5) HDMI, con2 (bus 4) USB-C DisplayPort.
 
 ## Contents
 
@@ -138,12 +141,12 @@ EFI/
 ├── BOOT/BOOTx64.efi
 └── OC/
     ├── OpenCore.efi
-    ├── ACPI/        SSDT-DGPU, -FixShutdown, -GPRW, -PCI0, -PLUG, -PNLF, -PS2K, -TPDX, -TYPC, -USBX, -ZPTS
-    ├── Drivers/     OpenRuntime, OpenCanopy, OpenHfsPlus, ToggleSipEntry
+    ├── ACPI/        SSDT-DGPU, -FixShutdown, -GPRW, -PCI0, -PLUG, -PNLF, -PS2K, -TPDX, -TYPC, -USBX
+    ├── Drivers/     OpenRuntime, OpenCanopy, OpenHfsPlus, ToggleSipEntry, ResetNvramEntry
     ├── Kexts/
     ├── Resources/   OpenCanopy theme (blackosx BsxM1)
     └── config.plist
-SimpleHDA-HAL-1.0.1.pkg   CoreAudio HAL component for SimpleHDA (install inside Tahoe)
+SimpleHDA-HAL-1.0.2.pkg   CoreAudio HAL component for SimpleHDA (install inside Tahoe)
 screenshots/
 ```
 
@@ -155,38 +158,37 @@ screenshots/
 | VirtualSMC + SMCBatteryManager, SMCProcessor, SMCDellSensors | 1.3.8 | all |
 | WhateverGreen | 1.7.1 | all |
 | AppleALC | 1.9.8 | all |
-| SimpleHDA ([laobamac](https://github.com/laobamac/SimpleHDA)) | 1.0.1 | Tahoe only |
+| SimpleHDA ([laobamac](https://github.com/laobamac/SimpleHDA)) | 1.0.2 | Tahoe only |
 | VerbStub | 1.0.3 | all |
 | CPUFriend + CPUFriendDataProvider | 1.3.0 / 1.0.1 | all |
 | NVMeFix | 1.1.3 | all |
 | VoodooI2C + VoodooI2CHID | 2.9.1 / 1.0 | all |
 | VoodooPS2Controller + VoodooInput | 2.3.7 / 1.1.6 | all |
-| BrightnessKeys | — | all |
-| Sinetek-rtsx | 2.3 | all |
+| BrightnessKeys | 1.0.3 | all |
+| Sinetek-rtsx ([cholonam](https://github.com/cholonam/Sinetek-rtsx)) | 9.0 | all |
 | USBToolBox + UTBMap | 1.2.0 / 1.1 | all |
 | IntelBluetoothFirmware + IntelBTPatcher ([lshbluesky fork](https://github.com/lshbluesky/IntelBluetoothFirmware)) | 2.5.3 | all |
 | BlueToolFixup | 2.7.2 | all |
 | AirportItlwm (Ventura build) + IOSkywalkFamily + IO80211FamilyLegacy | 2.3.0 | Sequoia only |
 | AirportItlwm-Tahoe ([laobamac fork](https://github.com/laobamac/itlwm)) | 2.4.0-alpha | Tahoe only |
-| AirportBrcmFixup, BrcmPatchRAM3, BrcmFirmwareData | — | disabled (for Broadcom card swaps) |
 
 `UTBMap.kext` carries the Tahoe-style USB port keys (`usb-port-type`, `usb-port-number`) alongside the older ones.
 
 ### Boot-args
 
 ```
-darkwake=1 igfxonln=1 -cdfon alcid=16 -lilubetaall -no_compat_check amfi=0x80 unfairgva=7
+keepsyms=1 darkwake=1 igfxonln=1 -cdfon alcid=16 -lilubetaall amfi=0x80 unfairgva=7
 ```
 
 | Arg | Purpose |
 |---|---|
+| `keepsyms=1` | Panic reports show symbol names (to find the kext behind the boot panics) |
 | `alcid=16` | Audio layout. It overrides `layout-id 72` in DeviceProperties. |
 | `igfxonln=1` | Forces all displays online (fixes wake and hot-plug issues). |
 | `-cdfon` | HDMI 2.0 |
-| `unfairgva=7` | DRM / hardware video decoding fix for iGPU-only SMBIOS |
+| `unfairgva=7` | DRM / hardware video decoding fix for iGPU-only SMBIOS (Apple Music / Apple TV playback) |
 | `amfi=0x80` | AMFI relaxed. Needed for Sequoia's OCLP-patched Wi-Fi. |
 | `-lilubetaall` | Allows Lilu plugins on newer macOS than they declare |
-| `-no_compat_check` | Skips the board-ID compatibility check |
 
 Add `-v` for verbose boot when troubleshooting.
 
@@ -212,3 +214,12 @@ Add `-v` for verbose boot when troubleshooting.
 ## Disclaimer
 
 Provided as-is for educational use. Back up your data and test from a USB stick before replacing your internal EFI. No warranty: you use this at your own risk.
+
+## Changes on 2026-11-28
+
+- **Shutdown:** removed `SSDT-ZPTS`. It defined `\_PTS` a second time, so `SSDT-FixShutdown` never loaded.
+- **Boot panics:** `MmioWhitelist` now whitelists `0xFF000000`. The old `0xFF700020` entry never matched a region and is disabled.
+- **External displays:** added `agdpmod=vit9696` to the iGPU.
+- **Picker:** the stray "EFI" entry is hidden with `.contentVisibility`. Added `ResetNvramEntry.efi` (press Space in the picker).
+- **Kexts:** SimpleHDA 1.0.2 (and HAL pkg 1.0.2), Sinetek-rtsx 9.0. Removed the unused Broadcom kexts (AirportBrcmFixup, BrcmPatchRAM3, BrcmFirmwareData, BrcmBluetoothInjector) and the unused Acidanthera picker images.
+- **Boot-args:** added `keepsyms=1`, removed `-no_compat_check` (Tahoe and Sequoia support MacBookPro16,1).

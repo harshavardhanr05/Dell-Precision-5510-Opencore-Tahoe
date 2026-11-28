@@ -80,14 +80,6 @@
 			</dict>
 			<dict>
 				<key>Comment</key>
-				<string>Fix shutdown to restart issue</string>
-				<key>Enabled</key>
-				<true/>
-				<key>Path</key>
-				<string>SSDT-ZPTS.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
 				<string></string>
 				<key>Enabled</key>
 				<true/>
@@ -225,7 +217,7 @@
 				<key>BaseSkip</key>
 				<integer>0</integer>
 				<key>Comment</key>
-				<string>Rename _PTS to ZPTS, pair with SSDT-ZPTS</string>
+				<string>Rename _PTS to ZPTS, pair with SSDT-FixShutdown</string>
 				<key>Count</key>
 				<integer>0</integer>
 				<key>Enabled</key>
@@ -282,7 +274,15 @@
 				<key>Address</key>
 				<integer>4285530144</integer>
 				<key>Comment</key>
-				<string>Fault CR2: 0X00000000ff700020, Error code: 0X0000000000000000, Fault CPU: 0x0, PL: 0, VF: 1</string>
+				<string>(old, no effect: not a region start) Fault CR2: 0X00000000ff700020, Error code: 0X0000000000000000, Fault CPU: 0x0, PL: 0, VF: 1</string>
+				<key>Enabled</key>
+				<false/>
+			</dict>
+			<dict>
+				<key>Address</key>
+				<integer>4278190080</integer>
+				<key>Comment</key>
+				<string>Keep firmware flash 0xFF000000 (0x1000 pages) virtualised: runtime fault CR2 0xFF700020 is inside it</string>
 				<key>Enabled</key>
 				<true/>
 			</dict>
@@ -359,6 +359,10 @@
 				<key>AAPL,ig-platform-id</key>
 				<data>
 				AAAbWQ==
+				</data>
+				<key>agdpmod</key>
+				<data>
+				dml0OTY5NgA=
 				</data>
 				<key>device-id</key>
 				<data>
@@ -527,7 +531,7 @@
 				<key>BundlePath</key>
 				<string>SimpleHDA.kext</string>
 				<key>Comment</key>
-				<string>SimpleHDA 1.0.1 - AppleHDA for Tahoe</string>
+				<string>SimpleHDA 1.0.2 - AppleHDA for Tahoe</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>
@@ -604,78 +608,6 @@
 				<true/>
 				<key>ExecutablePath</key>
 				<string>Contents/MacOS/VoodooI2CHID</string>
-				<key>MaxKernel</key>
-				<string></string>
-				<key>MinKernel</key>
-				<string></string>
-				<key>PlistPath</key>
-				<string>Contents/Info.plist</string>
-			</dict>
-			<dict>
-				<key>Arch</key>
-				<string>Any</string>
-				<key>BundlePath</key>
-				<string>AirportBrcmFixup.kext</string>
-				<key>Comment</key>
-				<string>V2.2.1</string>
-				<key>Enabled</key>
-				<false/>
-				<key>ExecutablePath</key>
-				<string>Contents/MacOS/AirportBrcmFixup</string>
-				<key>MaxKernel</key>
-				<string></string>
-				<key>MinKernel</key>
-				<string></string>
-				<key>PlistPath</key>
-				<string>Contents/Info.plist</string>
-			</dict>
-			<dict>
-				<key>Arch</key>
-				<string>Any</string>
-				<key>BundlePath</key>
-				<string>AirportBrcmFixup.kext/Contents/PlugIns/AirPortBrcmNIC_Injector.kext</string>
-				<key>Comment</key>
-				<string>V1.0</string>
-				<key>Enabled</key>
-				<false/>
-				<key>ExecutablePath</key>
-				<string></string>
-				<key>MaxKernel</key>
-				<string></string>
-				<key>MinKernel</key>
-				<string></string>
-				<key>PlistPath</key>
-				<string>Contents/Info.plist</string>
-			</dict>
-			<dict>
-				<key>Arch</key>
-				<string>Any</string>
-				<key>BundlePath</key>
-				<string>BrcmFirmwareData.kext</string>
-				<key>Comment</key>
-				<string>V2.7.2</string>
-				<key>Enabled</key>
-				<false/>
-				<key>ExecutablePath</key>
-				<string>Contents/MacOS/BrcmFirmwareData</string>
-				<key>MaxKernel</key>
-				<string></string>
-				<key>MinKernel</key>
-				<string></string>
-				<key>PlistPath</key>
-				<string>Contents/Info.plist</string>
-			</dict>
-			<dict>
-				<key>Arch</key>
-				<string>Any</string>
-				<key>BundlePath</key>
-				<string>BrcmPatchRAM3.kext</string>
-				<key>Comment</key>
-				<string>V2.7.2</string>
-				<key>Enabled</key>
-				<false/>
-				<key>ExecutablePath</key>
-				<string>Contents/MacOS/BrcmPatchRAM3</string>
 				<key>MaxKernel</key>
 				<string></string>
 				<key>MinKernel</key>
@@ -779,7 +711,7 @@
 				<key>BundlePath</key>
 				<string>Sinetek-rtsx.kext</string>
 				<key>Comment</key>
-				<string>V2.3</string>
+				<string>V9.0 (cholonam, = 2.5 code) RTS525A</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>
@@ -1334,7 +1266,7 @@
 				AAAAAAAAAAAAAAAAAAA=
 				</data>
 				<key>boot-args</key>
-				<string>darkwake=1 igfxonln=1 -cdfon alcid=16 -lilubetaall -no_compat_check amfi=0x80 unfairgva=7</string>
+				<string>keepsyms=1 darkwake=1 igfxonln=1 -cdfon alcid=16 -lilubetaall amfi=0x80 unfairgva=7</string>
 				<key>csr-active-config</key>
 				<data>
 				AwgAAA==
@@ -1534,6 +1466,20 @@
 				<false/>
 				<key>Path</key>
 				<string>ToggleSipEntry.efi</string>
+			</dict>
+			<dict>
+				<key>Arguments</key>
+				<string></string>
+				<key>Comment</key>
+				<string>Reset NVRAM picker entry</string>
+				<key>Enabled</key>
+				<true/>
+				<key>HideVerbose</key>
+				<false/>
+				<key>LoadEarly</key>
+				<false/>
+				<key>Path</key>
+				<string>ResetNvramEntry.efi</string>
 			</dict>
 		</array>
 		<key>Input</key>
