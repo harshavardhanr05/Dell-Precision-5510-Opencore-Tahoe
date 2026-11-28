@@ -21,7 +21,7 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 | iGPU | Intel HD Graphics 530 | ✅ Spoofed as HD 630 (Kaby Lake), full Metal acceleration |
 | dGPU | NVIDIA Quadro M1000M | ⛔ Disabled (`SSDT-DGPU`), not supported by macOS |
 | Wi-Fi / Bluetooth | Intel Dual Band Wireless-AC 8260 | ✅ Wi-Fi (AirportItlwm) and Bluetooth (IntelBluetoothFirmware) |
-| Audio | Realtek ALC3266 (ALC298) | ✅ Speakers and headphone jack (AppleALC + SimpleHDA on Tahoe) |
+| Audio | Realtek ALC3266 (ALC298) | ✅ Speakers and headphones (AppleALC layout 28 + SimpleHDA on Tahoe). ⚠️ Headset mic not working, see [Known issues](#known-issues) |
 | Touchpad | I2C HID | ✅ VoodooI2C + VoodooI2CHID, including gestures |
 | Keyboard | PS/2 | ✅ VoodooPS2Controller |
 | Card reader | Realtek RTS525A | ✅ Sinetek-rtsx |
@@ -67,9 +67,12 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 2. **Random kernel panics during boot**, on every macOS version since Monterey.
    - Likely cause found: the old `MmioWhitelist` entry `0xFF700020` was a fault address copied from a panic screen, not a region start, so OpenCore never applied it. Now `0xFF000000` (firmware flash, 0x1000 pages) is whitelisted instead. Not confirmed yet.
    - `keepsyms=1` is set so panic reports name the crashing kext.
-3. **Flicker in scaled 4K modes** ("More Space", e.g. *looks like* 2560×1440). This started with Ventura and comes from running the Kaby Lake driver on Skylake hardware. Windows and Monterey with the native Skylake driver don't flicker.
+3. **Combo jack (3.5 mm).** With layout 28 headphones are detected on the first plug-in and sound quality stays good. Two problems remain:
+   - **Re-plugging isn't detected.** Workaround: sleep and wake the machine.
+   - **Headset mic doesn't work** on any layout. It needs an ALCPlugFix config with the right verbs for this codec; a codec dump from Linux (`cat /proc/asound/card*/codec#0`) is needed to write it.
+4. **Flicker in scaled 4K modes** ("More Space", e.g. *looks like* 2560×1440). This started with Ventura and comes from running the Kaby Lake driver on Skylake hardware. Windows and Monterey with the native Skylake driver don't flicker.
    - **Workaround:** use the default *looks like 1920×1080*, or 2048×1152.
-4. **Sleep / wake (Tahoe).** After waking, the display stays black. Under investigation. The Sleep option can also be missing from the Apple menu; check `pmset -g` and `sudo pmset -a disablesleep 0`.
+5. **Sleep / wake (Tahoe).** After waking, the display stays black. Under investigation. The Sleep option can also be missing from the Apple menu; check `pmset -g` and `sudo pmset -a disablesleep 0`.
    - First make sure hibernation is off: `sudo pmset -a hibernatemode 0 standby 0 autopoweroff 0`.
 
 ## Before you use it
@@ -177,13 +180,13 @@ screenshots/
 ### Boot-args
 
 ```
-keepsyms=1 darkwake=1 igfxonln=1 -cdfon alcid=16 shda-lang=en -lilubetaall amfi=0x80 unfairgva=7
+keepsyms=1 darkwake=1 igfxonln=1 -cdfon alcid=28 shda-lang=en -lilubetaall amfi=0x80 unfairgva=7
 ```
 
 | Arg | Purpose |
 |---|---|
 | `keepsyms=1` | Panic reports show symbol names (to find the kext behind the boot panics) |
-| `alcid=16` | Audio layout. It overrides `layout-id 72` in DeviceProperties. |
+| `alcid=28` | Audio layout 28 (ALC298 for Dell XPS 9x50, the same board). It overrides `layout-id 72` in DeviceProperties. Of layouts 16, 72, 28, 3 and 13, only 28 keeps headphone quality from degrading when the codec idles. |
 | `shda-lang=en` | English audio device names. Without it SimpleHDA falls back to Chinese (内建输出 etc.) because this config doesn't set `prev-lang:kbd` ([SimpleHDA #10](https://github.com/laobamac/SimpleHDA/issues/10)). |
 | `igfxonln=1` | Forces all displays online (fixes wake and hot-plug issues). |
 | `-cdfon` | HDMI 2.0 |
@@ -223,4 +226,5 @@ Provided as-is for educational use. Back up your data and test from a USB stick 
 - **External displays:** added `agdpmod=vit9696` to the iGPU.
 - **Picker:** the stray "EFI" entry is hidden with `.contentVisibility`. Added `ResetNvramEntry.efi` (press Space in the picker).
 - **Kexts:** SimpleHDA 1.0.2 (and HAL pkg 1.0.2), Sinetek-rtsx 9.0. Removed the unused Broadcom kexts (AirportBrcmFixup, BrcmPatchRAM3, BrcmFirmwareData, BrcmBluetoothInjector) and the unused Acidanthera picker images.
+- **Audio:** layout `alcid=28` instead of 16 (headphone quality no longer degrades; first plug-in detected).
 - **Boot-args:** added `keepsyms=1` and `shda-lang=en` (English audio device names), removed `-no_compat_check` (Tahoe and Sequoia support MacBookPro16,1).
