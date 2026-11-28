@@ -76,6 +76,55 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 5. **Sleep / wake (Tahoe).** After waking, the display stays black. Under investigation. The Sleep option can also be missing from the Apple menu; check `pmset -g` and `sudo pmset -a disablesleep 0`.
    - First make sure hibernation is off: `sudo pmset -a hibernatemode 0 standby 0 autopoweroff 0`.
 
+## Audio layouts
+
+The codec is a Realtek ALC3266, which AppleALC treats as an **ALC298**. The layout is set with `alcid=` in `boot-args`. It overrides `layout-id` in DeviceProperties, so only change `alcid`.
+
+**To try another layout:** in OpenCore Configurator open NVRAM → Add → `7C436110-AB2A-4BBB-A880-FE41995C9F82` → `boot-args`, change the number after `alcid=`, save and reboot. No NVRAM reset is needed. Check it applied with `nvram 7C436110-AB2A-4BBB-A880-FE41995C9F82:boot-args`.
+
+**What to test on each layout:** speakers, headphones (detected on plug-in *and* on re-plug, without sleeping), headphone quality after 5–10 min with no mic open, headset mic, internal mic.
+
+### Tested on this machine
+
+| `alcid` | AppleALC layout | Result |
+|---|---|---|
+| **13** | InsanelyDeepak, generic ALC298 | **Current.** Audio works. No headset mic. |
+| 28 | vusun123, Dell XPS 9x50 (same board) | Best so far: headphones detected on first plug-in, quality stays good with no mic open. Re-plug not detected, no headset mic. Later stopped producing audio (a cold boot wasn't tried, so worth retesting). |
+| 16 | Ping, Dell Precision 5520 | Original layout. Plug-in only detected after sleep/wake, headphone quality drops unless a mic input is kept active, no headset mic. |
+| 72 | KNNSpeed, Dell XPS 9560 | No headset mic. |
+| 3 | Mirone, generic ALC298 | No headset mic. |
+
+### Not tested yet (other ALC298 layouts in AppleALC)
+
+Most worth trying first, as they're Dell laptops with the same codec:
+
+| `alcid` | AppleALC layout |
+|---|---|
+| 15 | Piscean, Dell Precision 5540 |
+| 32 | smallssnow, Dell XPS 9570 |
+
+The rest:
+
+| `alcid` | AppleALC layout |
+|---|---|
+| 11 | Rockjesus.cn, Alienware 17 R4 2.1ch |
+| 17 | skyfever, Samsung NT950SBE |
+| 21 | Andres ZeroCross, Lenovo 720S-15IKB |
+| 22 | Andres ZeroCross, Razer Blade 14 2017 |
+| 29 | vusun123, Lenovo X270 |
+| 30 | Constanta, Xiaomi Mi Notebook Air 13.3 Fingerprint 2018 |
+| 33 | RockJesus.cn, Surface Laptop 1st gen |
+| 47 | Daliansky, ThinkPad T470p |
+| 66 | lgs3137, MECHREVO S1 |
+| 69 | mbarbierato, Surface Go 2 |
+| 94 | idalin, Lenovo Yoga C940 |
+| 98 | sunbo, Lenovo Yoga 9 15IMH5 |
+| 99 | Daliansky, Xiaomi Pro |
+
+List taken from AppleALC's `Resources/ALC298/Info.plist`. The headset mic probably won't work on any layout by itself: on this board it also needs a userspace helper (ALCPlugFix) sending the right verbs, see [Known issues](#known-issues).
+
+**If audio goes silent on a layout that used to work,** try a cold boot first: shut down (not restart), unplug the charger, wait 30 seconds, power on.
+
 ## Before you use it
 
 1. On another machine, generate your own SMBIOS (see below).
