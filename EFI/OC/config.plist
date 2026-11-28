@@ -1266,7 +1266,7 @@
 				AAAAAAAAAAAAAAAAAAA=
 				</data>
 				<key>boot-args</key>
-				<string>keepsyms=1 darkwake=1 igfxonln=1 -cdfon alcid=16 -lilubetaall amfi=0x80 unfairgva=7</string>
+				<string>keepsyms=1 darkwake=1 igfxonln=1 -cdfon alcid=16 shda-lang=en -lilubetaall amfi=0x80 unfairgva=7</string>
 				<key>csr-active-config</key>
 				<data>
 				AwgAAA==

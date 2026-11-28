@@ -177,13 +177,14 @@ screenshots/
 ### Boot-args
 
 ```
-keepsyms=1 darkwake=1 igfxonln=1 -cdfon alcid=16 -lilubetaall amfi=0x80 unfairgva=7
+keepsyms=1 darkwake=1 igfxonln=1 -cdfon alcid=16 shda-lang=en -lilubetaall amfi=0x80 unfairgva=7
 ```
 
 | Arg | Purpose |
 |---|---|
 | `keepsyms=1` | Panic reports show symbol names (to find the kext behind the boot panics) |
 | `alcid=16` | Audio layout. It overrides `layout-id 72` in DeviceProperties. |
+| `shda-lang=en` | English audio device names. Without it SimpleHDA falls back to Chinese (内建输出 etc.) because this config doesn't set `prev-lang:kbd` ([SimpleHDA #10](https://github.com/laobamac/SimpleHDA/issues/10)). |
 | `igfxonln=1` | Forces all displays online (fixes wake and hot-plug issues). |
 | `-cdfon` | HDMI 2.0 |
 | `unfairgva=7` | DRM / hardware video decoding fix for iGPU-only SMBIOS (Apple Music / Apple TV playback) |
@@ -222,4 +223,4 @@ Provided as-is for educational use. Back up your data and test from a USB stick 
 - **External displays:** added `agdpmod=vit9696` to the iGPU.
 - **Picker:** the stray "EFI" entry is hidden with `.contentVisibility`. Added `ResetNvramEntry.efi` (press Space in the picker).
 - **Kexts:** SimpleHDA 1.0.2 (and HAL pkg 1.0.2), Sinetek-rtsx 9.0. Removed the unused Broadcom kexts (AirportBrcmFixup, BrcmPatchRAM3, BrcmFirmwareData, BrcmBluetoothInjector) and the unused Acidanthera picker images.
-- **Boot-args:** added `keepsyms=1`, removed `-no_compat_check` (Tahoe and Sequoia support MacBookPro16,1).
+- **Boot-args:** added `keepsyms=1` and `shda-lang=en` (English audio device names), removed `-no_compat_check` (Tahoe and Sequoia support MacBookPro16,1).
