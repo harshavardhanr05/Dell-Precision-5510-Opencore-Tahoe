@@ -18,7 +18,7 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 | Component | Model | Status in macOS |
 |---|---|---|
 | CPU | Intel Core i7-6820HQ (Skylake, 4C/8T) | ✅ Native power management (CPUFriend + `SSDT-PLUG`) |
-| iGPU | Intel HD Graphics 530 | ✅ Spoofed as HD 630 (Kaby Lake), full Metal acceleration |
+| iGPU | Intel HD Graphics 530 | ✅ Spoofed as Kaby Lake (`0x59160000`), full Metal acceleration, HDMI + USB-C DisplayPort |
 | dGPU | NVIDIA Quadro M1000M | ⛔ Disabled (`SSDT-DGPU`), not supported by macOS |
 | Wi-Fi / Bluetooth | Intel Dual Band Wireless-AC 8260 | ✅ Wi-Fi (AirportItlwm) and Bluetooth (IntelBluetoothFirmware) |
 | Audio | Realtek ALC3266 (ALC298) | ✅ Speakers and headphones (AppleALC layout 13 + SimpleHDA on Tahoe). ⚠️ Headset mic not working, see [Known issues](#known-issues) |
@@ -42,7 +42,8 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 
 ### Working on Tahoe
 - **Boot:** boots Tahoe and Sequoia from the same EFI.
-- **Graphics:** full acceleration as HD 630, 2048 MB VRAM, Metal.
+- **Graphics:** full acceleration, 2048 MB VRAM, Metal.
+- **External displays:** HDMI (up to 120 Hz) and USB-C → DisplayPort (up to 144 Hz). USB-C must be connected **at boot**; unplugging and replugging it doesn't bring it back. If HDMI stays black, the monitor is probably set above 120 Hz: lower the refresh rate in System Settings → Displays.
 - **Wi-Fi:** native Tahoe AirportItlwm, **no OCLP root patch needed**.
 - **Audio:** speakers and headphone jack.
 - **Bluetooth:** Intel 8260 Bluetooth (lshbluesky IntelBluetoothFirmware fork).
@@ -55,9 +56,6 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 - **NVIDIA Quadro M1000M:** disabled. macOS has no driver for it.
 - **AirDrop / AWDL:** the Dell can see other devices and send to them, but nothing can see it, so it can't receive. The 8260 can't fix this in software: Intel Bluetooth can't advertise over Bluetooth LE, and AirportItlwm has no AWDL. [ForbiddenItlwm](https://github.com/retropineaple/ForbiddenItlwm) adds AirDrop only for Wi-Fi 6/6E cards. Swapping in an Intel AX210/AX200 (M.2 2230) would get two-way AirDrop with ForbiddenItlwm + BTLEAdvFixup.
 - **WPA3-only Wi-Fi networks:** not supported by the Tahoe AirportItlwm alpha.
-
-### Not yet verified on Tahoe
-- **External displays over HDMI or USB-C.** They didn't work before. `agdpmod=vit9696` is now set on the iGPU (it was missing compared to the XPS 15 9550 configs this one comes from); not tested yet. Plug USB-C/DisplayPort in before booting.
 
 ## Known issues
 
@@ -182,10 +180,10 @@ Kexts are limited to the macOS versions they suit, so one EFI serves both system
 
 ## Graphics notes
 
-- **Kaby Lake spoof:** the HD 530 is spoofed as an HD 630 with `device-id 1B590000` and `AAPL,ig-platform-id 00001B59`. Apple removed the Skylake driver in Ventura, and Tahoe still ships the Kaby Lake driver.
+- **Kaby Lake spoof:** the HD 530 is spoofed as a Kaby Lake HD 620 with `device-id 16590000` and `AAPL,ig-platform-id 00001659` (as in the [dnsdk](https://github.com/dnsdk/Dell-Precision-5510-macOS) and [xyx208](https://github.com/xyx208/xps9550-macos-Sequoia) configs). The HD 630 spoof (`0x591B0000`) gave acceleration but never drove an external display. Apple removed the Skylake driver in Ventura, and Tahoe still ships the Kaby Lake driver.
 - **Native Skylake doesn't work on Tahoe.** Native Skylake IDs plus OCLP's Skylake root patch were tested. An unpatched Tahoe never reaches a GUI on this machine without a working iGPU driver, even with `-igfxvesa`, so the OCLP patch can't be applied.
 - **The memory patch breaks the 4K panel.** `framebuffer-stolenmem 00003001` / `framebuffer-fbmem 00009000` (19 MB / 9 MB) **breaks boot** on the 4K panel, which needs about 33 MB for its framebuffer. Don't add them.
-- **External display tweaks:** `dpcd-max-link-rate 0x14` for the 4K eDP panel; HDMI connector patch on con1 ([krim404 #174](https://github.com/krim404/DellXPS15-9550-OSX/pull/174)), plus HDMI 2.0 (`enable-hdmi20` / `-cdfon`), and `agdpmod=vit9696` so the MacBookPro16,1 graphics policy doesn't disable external outputs. The KBL `0x591B0000` framebuffer has the same connector layout as SKL: con0 eDP, con1 (bus 5) HDMI, con2 (bus 4) USB-C DisplayPort.
+- **External display tweaks:** `dpcd-max-link-rate 0x14` for the 4K eDP panel; HDMI connector patch on con1 ([krim404 #174](https://github.com/krim404/DellXPS15-9550-OSX/pull/174)), plus HDMI 2.0 (`enable-hdmi20` / `-cdfon`), and `agdpmod=vit9696` so the MacBookPro16,1 graphics policy doesn't disable external outputs. Hackintool shows both HDMI and USB-C DisplayPort on con1 (bus 5, pipe 0x12). Keep `force-online` and `igfxonln=1`: removing them (and the pipe patches) makes USB-C hot-plug work, but both screens lag while an external display is connected.
 
 ## Contents
 
@@ -273,7 +271,7 @@ Provided as-is for educational use. Back up your data and test from a USB stick 
 
 - **Shutdown:** removed `SSDT-ZPTS`. It defined `\_PTS` a second time, so `SSDT-FixShutdown` never loaded.
 - **Boot panics:** `MmioWhitelist` now whitelists `0xFF000000`. The old `0xFF700020` entry never matched a region and is disabled.
-- **External displays:** added `agdpmod=vit9696` to the iGPU.
+- **External displays:** added `agdpmod=vit9696` to the iGPU and switched the spoof to `0x59160000` / device-id `0x5916`. HDMI (≤120 Hz) and USB-C DisplayPort (≤144 Hz, connected at boot) now work.
 - **Picker:** the stray "EFI" entry is hidden with `.contentVisibility`. Added `ResetNvramEntry.efi` (press Space in the picker).
 - **Kexts:** SimpleHDA 1.0.2 (and HAL pkg 1.0.2), Sinetek-rtsx 9.0. Removed the unused Broadcom kexts (AirportBrcmFixup, BrcmPatchRAM3, BrcmFirmwareData, BrcmBluetoothInjector) and the unused Acidanthera picker images.
 - **Audio:** layout `alcid=13` instead of 16 (28 was tried first and later stopped producing audio).
