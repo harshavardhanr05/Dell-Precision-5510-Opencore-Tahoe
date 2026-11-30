@@ -51,6 +51,7 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 - **USB:** all ports (USBToolBox map).
 - **Touchpad:** multi-touch gestures (VoodooI2C).
 - **Restart and shutdown:** clean, no hang and no panic report on the next boot.
+- **Sleep / wake:** the display comes back after waking (tested: more than 30 minutes asleep on battery).
 - **Card reader:** Realtek, via Sinetek-rtsx.
 - **Boot experience:** clean, with no verbose text or OpenCore logging.
 
@@ -71,8 +72,6 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
    - **Headset mic doesn't work** on any layout. It needs an ALCPlugFix config with the right verbs for this codec; a codec dump from Linux (`cat /proc/asound/card*/codec#0`) is needed to write it.
 3. **Flicker in scaled 4K modes** ("More Space", e.g. *looks like* 2560×1440). This started with Ventura and comes from running the Kaby Lake driver on Skylake hardware. Windows and Monterey with the native Skylake driver don't flicker.
    - **Workaround:** use the default *looks like 1920×1080*, or 2048×1152.
-4. **Sleep / wake (Tahoe).** After waking, the display stays black. Under investigation. The Sleep option can also be missing from the Apple menu; check `pmset -g` and `sudo pmset -a disablesleep 0`.
-   - First make sure hibernation is off: `sudo pmset -a hibernatemode 0 standby 0 autopoweroff 0`.
 
 ## Touchscreen
 
@@ -84,10 +83,10 @@ The touchscreen is **off by default** because its driver crashes macOS on every 
 
 **Two versions of the kext:**
 
-| Kext | Where | Touchscreen | Restart / shutdown |
+| Kext | Where | Touchscreen | Restart / shutdown / sleep |
 |---|---|---|---|
-| Patched (default) | `EFI/OC/Kexts/VoodooI2CHID.kext` | ❌ | ✅ clean |
-| Original (VoodooI2C 2.9.1) | `extras/touchscreen/VoodooI2CHID.kext` | ✅ | ❌ panics every time |
+| Patched (default) | `EFI/OC/Kexts/VoodooI2CHID.kext` | ❌ | ✅ clean, sleep/wake works |
+| Original (VoodooI2C 2.9.1) | `extras/touchscreen/VoodooI2CHID.kext` | ✅ | ❌ panics every time, display stays black after wake |
 
 Both have the same name and bundle path, so `config.plist` doesn't change when you switch.
 
@@ -99,7 +98,7 @@ Both have the same name and bundle path, so `config.plist` doesn't change when y
    mv /Volumes/EFI/EFI/OC/Kexts/VoodooI2CHID.kext ~/Desktop/VoodooI2CHID-patched.kext
    cp -R extras/touchscreen/VoodooI2CHID.kext /Volumes/EFI/EFI/OC/Kexts/
    ```
-3. Reboot. Touch now works, but every restart and shutdown will panic. To turn off without a panic, hold the power button once the screen sticks.
+3. Reboot. Touch now works, but every restart and shutdown will panic, and the display stays black after sleep. To turn off without a panic, hold the power button once the screen sticks.
 
 ### Turning it off again
 
@@ -307,7 +306,8 @@ Provided as-is for educational use. Back up your data and test from a USB stick 
 
 ## Changes on 2026-11-30
 
-- **Restart / shutdown fixed.** The hang at the wallpaper, and the panic report on the next boot, came from VoodooI2CHID's touchscreen driver crashing (`IOHIDDevice::didTerminate`) while macOS removed the USB touchscreen. VoodooI2CHID's touch drivers now attach only to I2C devices. The touchpad is unaffected. The touchscreen is off as a result. The original kext is in `extras/touchscreen/`; see [Touchscreen](#touchscreen) for how to switch.
+- **Restart / shutdown fixed.** The hang at the wallpaper, and the panic report on the next boot, came from VoodooI2CHID's touchscreen driver crashing (`IOHIDDevice::didTerminate`) while macOS removed the USB touchscreen. VoodooI2CHID's touch drivers now attach only to I2C devices. The touchpad is unaffected. The touchscreen is off as a result.
+- **Sleep / wake fixed** by the same change: the display used to stay black after waking. Tested with more than 30 minutes asleep on battery. The original kext is in `extras/touchscreen/`; see [Touchscreen](#touchscreen) for how to switch.
 
 ## Changes on 2026-11-28
 
