@@ -19,6 +19,7 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 |---|---|---|
 | CPU | Intel Core i7-6820HQ (Skylake, 4C/8T) | ✅ Native power management (CPUFriend + `SSDT-PLUG`) |
 | iGPU | Intel HD Graphics 530 | ✅ Spoofed as Kaby Lake (`0x59160000`), full Metal acceleration, HDMI + USB-C DisplayPort |
+| RAM | 32 GB DDR4 (2×16 GB, dual channel) | ✅ |
 | dGPU | NVIDIA Quadro M1000M | ⛔ Disabled (`SSDT-DGPU`), not supported by macOS |
 | Wi-Fi / Bluetooth | Intel Dual Band Wireless-AC 8260 | ✅ Wi-Fi (AirportItlwm) and Bluetooth (IntelBluetoothFirmware) |
 | Audio | Realtek ALC3266 (ALC298) | ✅ Speakers and headphones (AppleALC layout 13 + SimpleHDA on Tahoe). ⚠️ Headset mic not working, see [Known issues](#known-issues) |
@@ -27,7 +28,7 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 | Keyboard | PS/2 | ✅ VoodooPS2Controller |
 | Card reader | Realtek RTS525A | ✅ Sinetek-rtsx |
 | Storage | NVMe | ✅ NVMeFix |
-| Display | Internal 4K UHD (3840×2160) | ✅ See [Known issues](#known-issues) for scaled-mode flicker |
+| Display | Internal 4K UHD (3840×2160) | ✅ All scaled modes, including "More Space" |
 
 ## Software
 
@@ -44,6 +45,7 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 ### Working on Tahoe
 - **Boot:** boots Tahoe and Sequoia from the same EFI.
 - **Graphics:** full acceleration, 2048 MB VRAM, Metal.
+- **Scaled 4K modes:** "More Space" (*looks like* 2560×1440) works without flicker. It flickered with the previous RAM and stopped after upgrading to 32 GB (2×16 GB). The likely reason is more memory bandwidth for the iGPU (dual channel), which draws scaled modes at 5120×2880 in system RAM. If you see flicker, check that both RAM slots hold a matched pair.
 - **External displays:** HDMI (up to 120 Hz) and USB-C → DisplayPort (up to 144 Hz). USB-C must be connected **at boot**; unplugging and replugging it doesn't bring it back. If HDMI stays black, the monitor is probably set above 120 Hz: lower the refresh rate in System Settings → Displays.
 - **Wi-Fi:** native Tahoe AirportItlwm, **no OCLP root patch needed**.
 - **Audio:** speakers and headphone jack.
@@ -70,8 +72,6 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
    - **Plugging in isn't always detected.** Workaround: sleep and wake the machine.
    - **Headphone quality can drop after the codec idles.** Workaround: keep an input (mic) active in System Settings → Sound. Layout 28 avoided this.
    - **Headset mic doesn't work** on any layout. It needs an ALCPlugFix config with the right verbs for this codec; a codec dump from Linux (`cat /proc/asound/card*/codec#0`) is needed to write it.
-3. **Flicker in scaled 4K modes** ("More Space", e.g. *looks like* 2560×1440). This started with Ventura and comes from running the Kaby Lake driver on Skylake hardware. Windows and Monterey with the native Skylake driver don't flicker.
-   - **Workaround:** use the default *looks like 1920×1080*, or 2048×1152.
 
 ## Touchscreen
 
@@ -307,6 +307,7 @@ Provided as-is for educational use. Back up your data and test from a USB stick 
 ## Changes on 2026-11-30
 
 - **Restart / shutdown fixed.** The hang at the wallpaper, and the panic report on the next boot, came from VoodooI2CHID's touchscreen driver crashing (`IOHIDDevice::didTerminate`) while macOS removed the USB touchscreen. VoodooI2CHID's touch drivers now attach only to I2C devices. The touchpad is unaffected. The touchscreen is off as a result.
+- **Scaled 4K flicker gone** after the RAM upgrade to 32 GB (2×16 GB). Removed from Known issues.
 - **Sleep / wake fixed** by the same change: the display used to stay black after waking. Tested with more than 30 minutes asleep on battery. The original kext is in `extras/touchscreen/`; see [Touchscreen](#touchscreen) for how to switch.
 
 ## Changes on 2026-11-28
