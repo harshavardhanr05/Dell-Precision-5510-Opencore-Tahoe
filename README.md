@@ -17,7 +17,7 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 
 | Component | Model | Status in macOS |
 |---|---|---|
-| CPU | Intel Core i7-6820HQ (Skylake, 4C/8T) | ✅ Native power management (CPUFriend + `SSDT-PLUG`) |
+| CPU | Intel Core i7-6820HQ (Skylake, 4C/8T) | ✅ Native power management (CPUFriend + `SSDT-PLUG`), minimum clock 2.7 GHz, BD PROCHOT off, see [CPU performance](#cpu-performance) |
 | iGPU | Intel HD Graphics 530 | ✅ Spoofed as Kaby Lake (`0x59160000`), full Metal acceleration, HDMI + USB-C DisplayPort |
 | RAM | 32 GB DDR4 (2×16 GB, dual channel) | ✅ |
 | dGPU | NVIDIA Quadro M1000M | ⛔ Disabled (`SSDT-DGPU`), not supported by macOS |
@@ -109,6 +109,30 @@ cp -R EFI/OC/Kexts/VoodooI2CHID.kext /Volumes/EFI/EFI/OC/Kexts/
 ```
 
 Run these from this repo's folder, or use the copy you saved on the Desktop. Reboot. If you're stuck in a panic loop, boot from a USB stick with this EFI and swap the kext from there.
+
+## CPU performance
+
+Tuned for responsiveness, like ThrottleStop on Windows:
+
+| Setting | How | ThrottleStop equivalent |
+|---|---|---|
+| Energy Performance Preference 0 (maximum performance; stock MacBookPro16,1 is 0x80) | `CPUFriendDataProvider.kext` | Speed Shift EPP |
+| Minimum clock 2700 MHz (stock 1300 MHz) | `CPUFriendDataProvider.kext` (LFM byte) | Raised minimum multiplier |
+| BD PROCHOT off | `SimpleMSR.kext` | BD PROCHOT checkbox |
+
+**SimpleMSR.** This is [arter97/SimpleMSR](https://github.com/arter97/SimpleMSR) 1.0 with one binary patch. The original writes `0` to the whole power-control register `0x1FC`, which also turns off C1E and other settings. The patched kext clears only bit 0 (BD PROCHOT): `mov ecx,0x1FC; rdmsr; and al,0xFE; wrmsr`. It does this at boot and after every wake. Check with VoltageShift: `voltageshift read 0x1FC` should end in `...01011110`.
+
+**Not possible on this machine.** Undervolting: the Dell BIOS locks it (VoltageShift reports `OC_Locked`). Higher power limits: PL1 45 W / PL2 56 W are already Intel's maximum for the i7-6820HQ. Under sustained full load the cooling is the limit (about 28–30 W at 98 °C), and macOS pulls back by idling the cores. A repaste, the BIOS "Ultra Performance" thermal mode, and raising the back of the laptop help more than any software setting.
+
+**A different minimum clock.** Replace `EFI/OC/Kexts/CPUFriendDataProvider.kext` with one from `extras/cpu/`, renamed to `CPUFriendDataProvider.kext`. Nothing in `config.plist` changes.
+
+| Kext | Minimum clock |
+|---|---|
+| `EFI/OC/Kexts/CPUFriendDataProvider.kext` (default) | 2700 MHz |
+| `extras/cpu/CPUFriendDataProvider-LFM2000.kext` | 2000 MHz (less heat at idle) |
+| `extras/cpu/CPUFriendDataProvider-LFM1300.kext` | 1300 MHz (previous default, best battery) |
+
+All three use EPP 0. To turn BD PROCHOT back on, disable `SimpleMSR.kext` in `config.plist` (Kernel → Add).
 
 ## Audio layouts
 
@@ -235,6 +259,7 @@ EFI/
     └── config.plist
 SimpleHDA-HAL-1.0.2.pkg   CoreAudio HAL component for SimpleHDA (install inside Tahoe)
 extras/touchscreen/VoodooI2CHID.kext   original VoodooI2CHID: touchscreen works, but restart/shutdown panic (see Touchscreen)
+extras/cpu/                            CPUFriendDataProvider with 2000 / 1300 MHz minimum clock (see CPU performance)
 screenshots/
 ```
 
@@ -248,7 +273,8 @@ screenshots/
 | AppleALC | 1.9.8 | all |
 | SimpleHDA ([laobamac](https://github.com/laobamac/SimpleHDA)) | 1.0.2 | Tahoe only |
 | VerbStub | 1.0.3 | all |
-| CPUFriend + CPUFriendDataProvider | 1.3.0 / 1.0.1 | all |
+| CPUFriend + CPUFriendDataProvider (EPP 0, minimum clock 2700 MHz) | 1.3.0 / 1.0.1 | all |
+| SimpleMSR ([arter97](https://github.com/arter97/SimpleMSR), patched: BD PROCHOT bit only) | 1.0 | all |
 | NVMeFix | 1.1.3 | all |
 | VoodooI2C + VoodooI2CHID (I2C-only matching, see [Touchscreen](#touchscreen)) | 2.9.1 / 1.0 | all |
 | VoodooPS2Controller + VoodooInput | 2.3.7 / 1.1.6 | all |
@@ -306,6 +332,7 @@ Provided as-is for educational use. Back up your data and test from a USB stick 
 
 ## Changes on 2026-11-30
 
+- **CPU performance:** minimum clock raised from 1300 to 2700 MHz (CPUFriendDataProvider), and BD PROCHOT turned off with a patched SimpleMSR. The other minimum clocks are in `extras/cpu/`. See [CPU performance](#cpu-performance).
 - **Restart / shutdown fixed.** The hang at the wallpaper, and the panic report on the next boot, came from VoodooI2CHID's touchscreen driver crashing (`IOHIDDevice::didTerminate`) while macOS removed the USB touchscreen. VoodooI2CHID's touch drivers now attach only to I2C devices. The touchpad is unaffected. The touchscreen is off as a result.
 - **Scaled 4K flicker gone** after the RAM upgrade to 32 GB (2×16 GB). Removed from Known issues.
 - **Sleep / wake fixed** by the same change: the display used to stay black after waking. Tested with more than 30 minutes asleep on battery. The original kext is in `extras/touchscreen/`; see [Touchscreen](#touchscreen) for how to switch.
