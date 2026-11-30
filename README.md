@@ -23,6 +23,7 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 | Wi-Fi / Bluetooth | Intel Dual Band Wireless-AC 8260 | ✅ Wi-Fi (AirportItlwm) and Bluetooth (IntelBluetoothFirmware) |
 | Audio | Realtek ALC3266 (ALC298) | ✅ Speakers and headphones (AppleALC layout 13 + SimpleHDA on Tahoe). ⚠️ Headset mic not working, see [Known issues](#known-issues) |
 | Touchpad | I2C HID | ✅ VoodooI2C + VoodooI2CHID, including gestures |
+| Touchscreen | USB HID (4K panel) | ⛔ Off by default: its driver panics macOS on every restart/shutdown. Can be switched back on, see [Touchscreen](#touchscreen) |
 | Keyboard | PS/2 | ✅ VoodooPS2Controller |
 | Card reader | Realtek RTS525A | ✅ Sinetek-rtsx |
 | Storage | NVMe | ✅ NVMeFix |
@@ -49,30 +50,66 @@ OpenCore 1.0.8 EFI for the **Dell Precision 5510** (i7-6820HQ, Skylake). It boot
 - **Bluetooth:** Intel 8260 Bluetooth (lshbluesky IntelBluetoothFirmware fork).
 - **USB:** all ports (USBToolBox map).
 - **Touchpad:** multi-touch gestures (VoodooI2C).
+- **Restart and shutdown:** clean, no hang and no panic report on the next boot.
 - **Card reader:** Realtek, via Sinetek-rtsx.
 - **Boot experience:** clean, with no verbose text or OpenCore logging.
 
 ### Not working / not supported
 - **NVIDIA Quadro M1000M:** disabled. macOS has no driver for it.
+- **Touchscreen:** off by default, see [Touchscreen](#touchscreen).
 - **AirDrop / AWDL:** the Dell can see other devices and send to them, but nothing can see it, so it can't receive. The 8260 can't fix this in software: Intel Bluetooth can't advertise over Bluetooth LE, and AirportItlwm has no AWDL. [ForbiddenItlwm](https://github.com/retropineaple/ForbiddenItlwm) adds AirDrop only for Wi-Fi 6/6E cards. Swapping in an Intel AX210/AX200 (M.2 2230) would get two-way AirDrop with ForbiddenItlwm + BTLEAdvFixup.
 - **WPA3-only Wi-Fi networks:** not supported by the Tahoe AirportItlwm alpha.
 
 ## Known issues
 
-1. **Shutdown / restart hangs at the wallpaper.** Still present. macOS is waiting for a process that never exits, before the kernel shutdown starts.
-   - Fixed so far: `SSDT-ZPTS` and `SSDT-FixShutdown` both defined `\_PTS`, so `SSDT-FixShutdown` never loaded. `SSDT-ZPTS` was removed. That didn't cure the hang.
-   - Suspects: Bluetooth (IntelBTPatcher), Wi-Fi (AirportItlwm), SimpleHDA. A `*shutdownStall*` or `*panic*` report from `/Library/Logs/DiagnosticReports/` would name it. To see where it stops, boot with Cmd+V held in the picker.
-2. **Random kernel panics during boot**, on every macOS version since Monterey.
+1. **Random kernel panics during boot**, on every macOS version since Monterey.
    - Likely cause found: the old `MmioWhitelist` entry `0xFF700020` was a fault address copied from a panic screen, not a region start, so OpenCore never applied it. Now `0xFF000000` (firmware flash, 0x1000 pages) is whitelisted instead. Not confirmed yet.
    - `keepsyms=1` is set so panic reports name the crashing kext.
-3. **Combo jack (3.5 mm).** Three problems remain (layout 13):
+2. **Combo jack (3.5 mm).** Three problems remain (layout 13):
    - **Plugging in isn't always detected.** Workaround: sleep and wake the machine.
    - **Headphone quality can drop after the codec idles.** Workaround: keep an input (mic) active in System Settings → Sound. Layout 28 avoided this.
    - **Headset mic doesn't work** on any layout. It needs an ALCPlugFix config with the right verbs for this codec; a codec dump from Linux (`cat /proc/asound/card*/codec#0`) is needed to write it.
-4. **Flicker in scaled 4K modes** ("More Space", e.g. *looks like* 2560×1440). This started with Ventura and comes from running the Kaby Lake driver on Skylake hardware. Windows and Monterey with the native Skylake driver don't flicker.
+3. **Flicker in scaled 4K modes** ("More Space", e.g. *looks like* 2560×1440). This started with Ventura and comes from running the Kaby Lake driver on Skylake hardware. Windows and Monterey with the native Skylake driver don't flicker.
    - **Workaround:** use the default *looks like 1920×1080*, or 2048×1152.
-5. **Sleep / wake (Tahoe).** After waking, the display stays black. Under investigation. The Sleep option can also be missing from the Apple menu; check `pmset -g` and `sudo pmset -a disablesleep 0`.
+4. **Sleep / wake (Tahoe).** After waking, the display stays black. Under investigation. The Sleep option can also be missing from the Apple menu; check `pmset -g` and `sudo pmset -a disablesleep 0`.
    - First make sure hibernation is off: `sudo pmset -a hibernatemode 0 standby 0 autopoweroff 0`.
+
+## Touchscreen
+
+The touchscreen is **off by default** because its driver crashes macOS on every restart and shutdown.
+
+**Why.** macOS has no built-in touchscreen driver. The only thing that drives this panel's USB touchscreen is the touchscreen driver inside VoodooI2CHID. When macOS shuts down and removes that USB device, the driver makes it crash (`IOHIDDevice::didTerminate` in the panic report). The screen sticks at the wallpaper, you have to hold the power button, and the next boot shows "your computer restarted because of a problem". This is a known VoodooI2CHID bug with USB touchscreens ([VoodooI2C #507](https://github.com/VoodooI2C/VoodooI2C/issues/507)) and has no upstream fix yet.
+
+**What this EFI does.** `EFI/OC/Kexts/VoodooI2CHID.kext` has an edited `Info.plist`: its four touch drivers (Multitouch, Precision Touchpad, Stylus, Touchscreen) only attach to I2C devices (`IOPropertyMatch` → `Transport` = `I2C`). The touchpad is I2C, so it works as before. The kext code itself is unchanged.
+
+**Two versions of the kext:**
+
+| Kext | Where | Touchscreen | Restart / shutdown |
+|---|---|---|---|
+| Patched (default) | `EFI/OC/Kexts/VoodooI2CHID.kext` | ❌ | ✅ clean |
+| Original (VoodooI2C 2.9.1) | `extras/touchscreen/VoodooI2CHID.kext` | ✅ | ❌ panics every time |
+
+Both have the same name and bundle path, so `config.plist` doesn't change when you switch.
+
+### Turning the touchscreen on
+
+1. Mount the EFI partition: `sudo diskutil mount disk0s1`. Check the disk with `diskutil list` if yours isn't `disk0s1`.
+2. Back up the patched kext, then put the original in its place:
+   ```bash
+   mv /Volumes/EFI/EFI/OC/Kexts/VoodooI2CHID.kext ~/Desktop/VoodooI2CHID-patched.kext
+   cp -R extras/touchscreen/VoodooI2CHID.kext /Volumes/EFI/EFI/OC/Kexts/
+   ```
+3. Reboot. Touch now works, but every restart and shutdown will panic. To turn off without a panic, hold the power button once the screen sticks.
+
+### Turning it off again
+
+```bash
+sudo diskutil mount disk0s1
+rm -rf /Volumes/EFI/EFI/OC/Kexts/VoodooI2CHID.kext
+cp -R EFI/OC/Kexts/VoodooI2CHID.kext /Volumes/EFI/EFI/OC/Kexts/
+```
+
+Run these from this repo's folder, or use the copy you saved on the Desktop. Reboot. If you're stuck in a panic loop, boot from a USB stick with this EFI and swap the kext from there.
 
 ## Audio layouts
 
@@ -198,6 +235,7 @@ EFI/
     ├── Resources/   OpenCanopy theme (blackosx BsxM1)
     └── config.plist
 SimpleHDA-HAL-1.0.2.pkg   CoreAudio HAL component for SimpleHDA (install inside Tahoe)
+extras/touchscreen/VoodooI2CHID.kext   original VoodooI2CHID: touchscreen works, but restart/shutdown panic (see Touchscreen)
 screenshots/
 ```
 
@@ -213,7 +251,7 @@ screenshots/
 | VerbStub | 1.0.3 | all |
 | CPUFriend + CPUFriendDataProvider | 1.3.0 / 1.0.1 | all |
 | NVMeFix | 1.1.3 | all |
-| VoodooI2C + VoodooI2CHID | 2.9.1 / 1.0 | all |
+| VoodooI2C + VoodooI2CHID (I2C-only matching, see [Touchscreen](#touchscreen)) | 2.9.1 / 1.0 | all |
 | VoodooPS2Controller + VoodooInput | 2.3.7 / 1.1.6 | all |
 | BrightnessKeys | 1.0.3 | all |
 | Sinetek-rtsx ([cholonam](https://github.com/cholonam/Sinetek-rtsx)) | 9.0 | all |
@@ -266,6 +304,10 @@ Add `-v` for verbose boot when troubleshooting.
 ## Disclaimer
 
 Provided as-is for educational use. Back up your data and test from a USB stick before replacing your internal EFI. No warranty: you use this at your own risk.
+
+## Changes on 2026-11-30
+
+- **Restart / shutdown fixed.** The hang at the wallpaper, and the panic report on the next boot, came from VoodooI2CHID's touchscreen driver crashing (`IOHIDDevice::didTerminate`) while macOS removed the USB touchscreen. VoodooI2CHID's touch drivers now attach only to I2C devices. The touchpad is unaffected. The touchscreen is off as a result. The original kext is in `extras/touchscreen/`; see [Touchscreen](#touchscreen) for how to switch.
 
 ## Changes on 2026-11-28
 

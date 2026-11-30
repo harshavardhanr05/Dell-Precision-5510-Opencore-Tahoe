@@ -282,6 +282,11 @@
 			<string>VoodooI2CMultitouchHIDEventDriver</string>
 			<key>IOProbeScore</key>
 			<integer>200</integer>
+			<key>IOPropertyMatch</key>
+			<dict>
+				<key>Transport</key>
+				<string>I2C</string>
+			</dict>
 			<key>IOProviderClass</key>
 			<string>IOHIDInterface</string>
 		</dict>
@@ -302,6 +307,11 @@
 			<string>VoodooI2CPrecisionTouchpadHIDEventDriver</string>
 			<key>IOProbeScore</key>
 			<integer>300</integer>
+			<key>IOPropertyMatch</key>
+			<dict>
+				<key>Transport</key>
+				<string>I2C</string>
+			</dict>
 			<key>IOProviderClass</key>
 			<string>IOHIDInterface</string>
 			<key>ProcessBluetoothMouseStopsTrackpad</key>
@@ -330,6 +340,11 @@
 			<string>VoodooI2CStylusHIDEventDriver</string>
 			<key>IOProbeScore</key>
 			<integer>300</integer>
+			<key>IOPropertyMatch</key>
+			<dict>
+				<key>Transport</key>
+				<string>I2C</string>
+			</dict>
 			<key>IOProviderClass</key>
 			<string>IOHIDInterface</string>
 		</dict>
@@ -350,6 +365,11 @@
 			<string>VoodooI2CTouchscreenHIDEventDriver</string>
 			<key>IOProbeScore</key>
 			<integer>400</integer>
+			<key>IOPropertyMatch</key>
+			<dict>
+				<key>Transport</key>
+				<string>I2C</string>
+			</dict>
 			<key>IOProviderClass</key>
 			<string>IOHIDInterface</string>
 		</dict>
